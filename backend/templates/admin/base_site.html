@@ -1,0 +1,15 @@
+{% extends "admin/base.html" %}
+
+{% block branding %}
+<div style="display: flex; align-items: center;">
+    <h1 id="site-name">
+        <a href="{% url 'admin:index' %}">Django Admin</a>
+    </h1>
+
+    <div style="margin-left: 20px; font-weight: bold;">
+        <a href="http://localhost:3000/dashboard" style="color: #ffcc00; text-decoration: none;">
+            ← Platformaga qaytish
+        </a>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,123 @@
+server {
+    listen 80;
+    server_name mehnatbozori.olimovich.uz;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name mehnatbozori.olimovich.uz;
+
+    # SSL sertifikatlar (certbot orqali olinadi)
+    ssl_certificate /etc/letsencrypt/live/mehnatbozori.olimovich.uz/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/mehnatbozori.olimovich.uz/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers HIGH:!aNULL:!MD5;
+
+    # React frontend (build papkasi)
+    root /var/www/mehnat_bozori/frontend/build;
+    index index.html;
+
+    # API so'rovlarini Django backend ga yo'naltirish
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Django admin
+    location /admin/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Static fayllar (Django)
+    location /static/ {
+        alias /var/www/mehnat_bozori/backend/staticfiles/;
+        expires 30d;
+    }
+
+    # Media fayllar
+    location /media/ {
+        alias /var/www/mehnat_bozori/backend/media/;
+        expires 30d;
+    }
+
+    # React SPA — barcha boshqa yo'llar index.html ga
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+EOF
+
+# Gunicorn systemd service
+cat > /home/claude/mehnat_bozori_jwt/deploy/gunicorn.service << 'EOF'
+[Unit]
+Description=Mehnat Bozori Gunicorn Daemon
+After=network.target
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/mehnat_bozori/backend
+Environment="PATH=/var/www/mehnat_bozori/venv/bin"
+ExecStart=/var/www/mehnat_bozori/venv/bin/gunicorn \
+    --workers 3 \
+    --bind 127.0.0.1:8000 \
+    --timeout 120 \
+    --access-logfile /var/log/mehnat_bozori/access.log \
+    --error-logfile /var/log/mehnat_bozori/error.log \
+    config.wsgi:application
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# Deploy script
+cat > /home/claude/mehnat_bozori_jwt/deploy/deploy.sh << 'EOF'
+#!/bin/bash
+# =============================================
+# mehnatbozori.olimovich.uz uchun deploy skript
+# =============================================
+set -e
+
+PROJECT_DIR="/var/www/mehnat_bozori"
+VENV="$PROJECT_DIR/venv"
+BACKEND="$PROJECT_DIR/backend"
+FRONTEND="$PROJECT_DIR/frontend"
+
+echo "==> Kodni yangilash..."
+cd $PROJECT_DIR
+git pull origin main
+
+echo "==> Backend: paketlarni o'rnatish..."
+source $VENV/bin/activate
+pip install -r $BACKEND/requirements.txt --quiet
+
+echo "==> Migratsiyalar..."
+cd $BACKEND
+python manage.py migrate --no-input
+
+echo "==> Static fayllar..."
+python manage.py collectstatic --no-input
+
+echo "==> Frontend: build..."
+cd $FRONTEND
+npm install --silent
+npm run build
+
+echo "==> Gunicorn restart..."
+sudo systemctl restart gunicorn
+
+echo "==> Nginx reload..."
+sudo systemctl reload nginx
+
+echo "✅ Deploy muvaffaqiyatli tugadi!"
+EOF
+chmod +x /home/claude/mehnat_bozori_jwt/deploy/deploy.sh

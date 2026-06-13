@@ -1,0 +1,23 @@
+# ============ Backend .env ============
+SECRET_KEY=your-very-secret-key-change-this-in-production
+DEBUG=False
+ALLOWED_HOSTS=mehnatbozori.olimovich.uz,localhost,127.0.0.1
+
+CORS_ALLOWED_ORIGINS=https://mehnatbozori.olimovich.uz,http://localhost:3000
+CSRF_TRUSTED_ORIGINS=https://mehnatbozori.olimovich.uz,http://localhost:3000
+
+STATUZ_API_BASE_URL=https://stat.uz/api
+STATUZ_API_KEY=
+
+# ============ Frontend .env ============
+REACT_APP_API_URL=https://mehnatbozori.olimovich.uz/api/v1
+EOF
+
+# Frontend uchun .env.production fayl
+cat > /home/claude/mehnat_bozori_jwt/frontend/.env.production << 'EOF'
+REACT_APP_API_URL=https://mehnatbozori.olimovich.uz/api/v1
+EOF
+
+# Frontend uchun .env.development fayl
+cat > /home/claude/mehnat_bozori_jwt/frontend/.env.development << 'EOF'
+REACT_APP_API_URL=http://localhost:8000/api/v1
